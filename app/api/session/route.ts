@@ -49,14 +49,10 @@ export const POST = (r: Request) =>
       ["login:ip:" + ip, 30],
       ["login:acct:" + (input.email || input.person || ""), 50],
     ];
-    let blocked: unknown;
-    for (const [key, max] of buckets)
-      try {
-        limit(key, max);
-      } catch (e) {
-        blocked ??= e;
-      }
-    if (blocked) throw blocked;
+    // Check every bucket first so a rejected request records nothing, then
+    // record all of them; both loops are synchronous, so nothing interleaves.
+    for (const [key, max] of buckets) limit(key, max, false);
+    for (const [key, max] of buckets) limit(key, max);
     const user = await signIn();
     for (const [key] of buckets) refund(key);
     return user;
