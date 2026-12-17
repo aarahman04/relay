@@ -1,4 +1,12 @@
-import { api, body, session, mode, limit, refund } from "../../../lib/http";
+import {
+  api,
+  body,
+  session,
+  mode,
+  limit,
+  refund,
+  publicDemo,
+} from "../../../lib/http";
 import { Problem, User } from "../../../lib/workflow";
 import { database } from "../../../lib/store";
 import { z } from "zod";
@@ -10,7 +18,8 @@ const same = (a = "", b = "") =>
     createHash("sha256").update(a).digest(),
     createHash("sha256").update(b).digest(),
   );
-export const GET = () => api(async () => ({ mode: mode() }));
+export const GET = () =>
+  api(async () => ({ mode: mode(), demo: mode() === "demo" || publicDemo() }));
 export const DELETE = () =>
   api(async () => {
     await session();
@@ -56,7 +65,10 @@ export const POST = (r: Request) =>
     async function signIn() {
       let id: string,
         ttl = 28800;
-      if (auth === "supabase") {
+      if (input.person && publicDemo()) {
+        // One-click demo sign-in on a hosted site; demo profiles only.
+        id = input.person;
+      } else if (auth === "supabase") {
         if (!input.email || !input.password) throw denied;
         const res = await fetch(
           process.env.SUPABASE_URL + "/auth/v1/token?grant_type=password",

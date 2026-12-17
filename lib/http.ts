@@ -3,6 +3,14 @@ import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { explain, Problem, User } from "./workflow";
 import { database, databaseUrl } from "./store";
 import { ZodError } from "zod";
+/** Built-in demo profiles from the migration; never real Supabase users. */
+export const demoIds = ["alex", "jamie", "sam"];
+/**
+ * PUBLIC_DEMO=true lets visitors of a hosted site sign in as the demo
+ * profiles without a password, beside normal sign-in. Anyone can then act
+ * as them, so only use it where demo data may be public.
+ */
+export const publicDemo = () => process.env.PUBLIC_DEMO === "true";
 export function mode() {
   if (process.env.SUPABASE_URL || process.env.SUPABASE_ANON_KEY) {
     if (
@@ -54,10 +62,12 @@ export async function session(id?: string, seconds = 28800) {
   });
 }
 export async function account(): Promise<User> {
-  // Side-by-side demo: each pane names its demo account. Demo mode already
-  // lets anyone pick any account, so this grants nothing new.
-  const as = mode() === "demo" && (await headers()).get("x-relay-as");
-  if (as) {
+  // Side-by-side demo: each pane names its demo account. Demo sign-in
+  // already lets anyone pick these accounts, so this grants nothing new.
+  // Real accounts can never be named here.
+  const as =
+    (mode() === "demo" || publicDemo()) && (await headers()).get("x-relay-as");
+  if (as && demoIds.includes(as)) {
     const [user] = await (
       await database()
     ).query<User>("select id,name,role from relay_profiles where id=$1", [as]);

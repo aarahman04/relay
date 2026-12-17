@@ -2020,3 +2020,18 @@ header .switch {
   line-height: 1;
   color: var(--soft);
 }
+/* One-click demo sign-in (components/Login.tsx) */
+.login .quick {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.login .quick h3 {
+  margin: 0 0 4px;
+}
+.login .quick p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soft);
+}

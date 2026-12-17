@@ -22,6 +22,7 @@ import { exportCsv } from "../components/csv";
 import { useDashboard } from "../components/useDashboard";
 import {
   defaults,
+  demoAccounts,
   Filters,
   homeFilters,
   homeView,
@@ -35,6 +36,8 @@ export default function Page() {
     [needsLogin, setNeedsLogin] = useState(false),
     // Demo only: show creator and reviewer side by side instead of one view.
     [split, setSplit] = useState(false),
+    // Demo accounts and tools are on: the local demo, or PUBLIC_DEMO online.
+    [demo, setDemo] = useState(false),
     // Demo only: the strip that points visitors at the extra demo tools.
     [tips, setTips] = useState(false),
     [filters, setFilters] = useState(defaults),
@@ -158,15 +161,16 @@ export default function Page() {
     window.addEventListener("expired", expired);
     call("session")
       .then((session) => {
+        setDemo(session.demo);
         setSplit(
-          session.mode === "demo" &&
+          session.demo &&
             !actingAs &&
             // A shared request link opens that request in the single view.
             !new URLSearchParams(location.search).has("id") &&
             localStorage.relayLayout === "split",
         );
         setTips(
-          session.mode === "demo" &&
+          session.demo &&
             !actingAs &&
             localStorage.relayTips !== "hidden",
         );
@@ -220,6 +224,8 @@ export default function Page() {
     return (
       <Login
         mode={mode}
+        demo={demo}
+        sideBySide={() => open("Side by side")}
         done={() => {
           go(
             {
@@ -255,7 +261,14 @@ export default function Page() {
     <>
       <Header
         user={user}
-        mode={actingAs ? "pane" : mode}
+        mode={
+          actingAs
+            ? "pane"
+            : // Real accounts on a public demo keep the normal Account menu.
+              demo && demoAccounts.some((a) => a.id === user.id)
+              ? "demo"
+              : mode
+        }
         home={home}
         nav={nav}
         open={open}
@@ -367,7 +380,7 @@ export default function Page() {
           data={data}
           notify={toast}
           initial={intent}
-          demo={mode === "demo" && !actingAs}
+          demo={demo && !actingAs}
           switchRole={() => open("Switch role")}
           close={() => {
             setIntent("");
@@ -415,7 +428,7 @@ export default function Page() {
             {popup === "Account" && (
               <AccountPanel
                 user={user}
-                demo={mode === "demo"}
+                demo={demo}
                 signedOut={expired}
                 failed={(message) => {
                   setPopup("");
@@ -439,7 +452,7 @@ export default function Page() {
             )}
             {popup === "How it works" && (
               <Guide
-                demo={mode === "demo" && !actingAs}
+                demo={demo && !actingAs}
                 creator={creator}
                 open={open}
                 create={create}
@@ -454,6 +467,18 @@ export default function Page() {
                   toast("Switched to " + next.name + " · " + next.role);
                 }}
               />
+            )}
+            {popup === "Switch role" && mode !== "demo" && (
+              <button
+                className="outline"
+                onClick={() =>
+                  call("session", "DELETE")
+                    .then(expired)
+                    .catch((e) => setError(e.message))
+                }
+              >
+                Sign out
+              </button>
             )}
             {popup === "Insights" && <InsightsPanel data={data} nav={nav} />}
             {popup === "Test the rules" && <RuleCheck />}
