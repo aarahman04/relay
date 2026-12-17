@@ -10,7 +10,11 @@ export const demoIds = ["alex", "jamie", "sam"];
  * profiles without a password, beside normal sign-in. Anyone can then act
  * as them, so only use it where demo data may be public.
  */
-export const publicDemo = () => process.env.PUBLIC_DEMO === "true";
+export const publicDemo = () =>
+  // Only in Supabase mode, where real users sign in by email and the demo
+  // profiles are separate. In password mode alex and jamie are the
+  // password-protected accounts, so the flag must not apply there.
+  process.env.PUBLIC_DEMO === "true" && mode() === "supabase";
 export function mode() {
   if (process.env.SUPABASE_URL || process.env.SUPABASE_ANON_KEY) {
     if (
