@@ -11,7 +11,7 @@ Use Node 24 or newer and npm. From the repository root, on Windows, macOS or Lin
     npm ci
     npm run dev
 
-Open http://localhost:3000. No database or accounts to set up. The demo opens **side by side**: Alex (Creator) on the left, a reviewer on the right, each acting as their own account. A change in one pane appears in the other at once, so you never need to switch roles. The **Reviewer** picker at the top swaps between Jamie and Sam, which you need for the two-approval mode (APPROVAL_STAGES=2). On narrow screens the panes become tabs. **Single view** returns to one account with **Switch role**; **Side by side** in its header comes back. For a compiled local demo use npm run build followed by npm run demo. Use one process at a time for each embedded PGlite directory. The default is .data. Set SEED=false before first startup for an empty workspace. Do not expose demo mode publicly.
+Open http://localhost:3000. No database or accounts to set up. The demo opens as Alex (Creator). A **demo tips** strip at the top points to the extras: **Side-by-side view** puts Alex on the left and a reviewer on the right, each acting as their own account. A change in one pane appears in the other at once, so you never need to switch roles. The **Reviewer** picker at the top swaps between Jamie and Sam, which you need for the two-approval mode (APPROVAL_STAGES=2). On narrow screens the panes become tabs. **Test the rules** (tips strip or side-by-side top bar) sends nine forbidden actions straight to the API (a reviewer creating a request, a creator approving, approving twice, a blank title, a rejection with no reason and more) and shows the server's 403, 404, 409 or 422 answer for each. The screens hide those actions, so this is where you can watch the backend enforce them. **Single view** returns to one account with **Switch role**; **Side by side** in the header, or the tips strip, goes back. The browser remembers your choice. For a compiled local demo use npm run build followed by npm run demo. Use one process at a time for each embedded PGlite directory. The default is .data. Set SEED=false before first startup for an empty workspace. Do not expose demo mode publicly.
 
 ### Try the assignment workflow
 
@@ -124,6 +124,7 @@ Add ?submit=true to POST or PUT /api/requests to save and submit in the same tra
 | app/page.tsx | Workspace screen: wires URL filters, data and dialogs together |
 | components/views.ts | URL filter defaults, built-in views, status labels, demo accounts |
 | components/SplitDemo.tsx | Demo-only side-by-side creator and reviewer panes |
+| components/RuleCheck.tsx | Demo-only panel that sends forbidden actions to the API and shows the refusals |
 | components/useDashboard.ts | Loads and auto-refreshes the dashboard |
 | components/Panels.tsx | Small dialogs: account, notifications, commands, insights, filters, view options |
 | components/Table, Details, Editor, Workspace, Login | Request list, request drawer, editor, header and guide, sign-in |

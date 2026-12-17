@@ -5,6 +5,7 @@ import { Header, RolePicker, Guide } from "../components/Workspace";
 import { Item } from "../lib/workflow";
 import { actingAs, call, Modal } from "../components/shared";
 import { SplitDemo } from "../components/SplitDemo";
+import { RuleCheck } from "../components/RuleCheck";
 import { Table } from "../components/Table";
 import { Details } from "../components/Details";
 import { Editor } from "../components/Editor";
@@ -34,6 +35,8 @@ export default function Page() {
     [needsLogin, setNeedsLogin] = useState(false),
     // Demo only: show creator and reviewer side by side instead of one view.
     [split, setSplit] = useState(false),
+    // Demo only: the strip that points visitors at the extra demo tools.
+    [tips, setTips] = useState(false),
     [filters, setFilters] = useState(defaults),
     // Name of the open dialog, or "" when none is open.
     [popup, setPopup] = useState(""),
@@ -160,7 +163,12 @@ export default function Page() {
             !actingAs &&
             // A shared request link opens that request in the single view.
             !new URLSearchParams(location.search).has("id") &&
-            localStorage.relayLayout !== "single",
+            localStorage.relayLayout === "split",
+        );
+        setTips(
+          session.mode === "demo" &&
+            !actingAs &&
+            localStorage.relayTips !== "hidden",
         );
         setMode(session.mode);
       })
@@ -259,6 +267,33 @@ export default function Page() {
         unread={unread}
       />
       <main className="wrap">
+        {tips && (
+          <aside className="demoTips" aria-label="Demo tips">
+            <strong>This is a demo. Try these too:</strong>
+            <button className="primary" onClick={() => open("Side by side")}>
+              Side-by-side view
+            </button>
+            <span>creator and reviewer on one screen, updating live</span>
+            <button className="outline" onClick={() => open("Test the rules")}>
+              Test the rules
+            </button>
+            <span>watch the server refuse forbidden actions</span>
+            <button className="outline" onClick={() => open("Switch role")}>
+              Switch role
+            </button>
+            <span>become a reviewer</span>
+            <button
+              className="hide"
+              aria-label="Hide demo tips"
+              onClick={() => {
+                localStorage.relayTips = "hidden";
+                setTips(false);
+              }}
+            >
+              ×
+            </button>
+          </aside>
+        )}
         <section className="banner">
           <h1>
             {creator
@@ -421,6 +456,7 @@ export default function Page() {
               />
             )}
             {popup === "Insights" && <InsightsPanel data={data} nav={nav} />}
+            {popup === "Test the rules" && <RuleCheck />}
             {popup === "Filters" && (
               <FiltersPanel user={user} filters={filters} go={go} nav={nav} />
             )}

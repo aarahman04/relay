@@ -1956,3 +1956,67 @@ header .switch {
     display: none;
   }
 }
+/* Test the rules (components/RuleCheck.tsx) */
+.rules {
+  padding: 0;
+  margin: 12px 0 16px;
+  list-style: none;
+}
+.rules li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.rules small {
+  display: block;
+  color: var(--soft);
+}
+.rules b {
+  white-space: nowrap;
+  color: var(--quiet);
+  font-weight: 500;
+}
+.rules .pass {
+  color: var(--accent);
+}
+.rules .fail {
+  color: var(--error);
+}
+/* Demo tips strip (app/page.tsx) */
+.demoTips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 16px;
+  padding: 12px 44px 12px 16px;
+  position: relative;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--fog);
+  font-size: 14px;
+}
+.demoTips strong {
+  flex-basis: 100%;
+}
+.demoTips button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.demoTips span {
+  color: var(--soft);
+  margin-right: 8px;
+}
+.demoTips .hide {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--soft);
+}

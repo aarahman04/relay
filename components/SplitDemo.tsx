@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { demoAccounts } from "./views";
+import { Modal } from "./shared";
+import { RuleCheck } from "./RuleCheck";
 
 const reviewers = demoAccounts.filter((a) => a.role === "Reviewer");
 
@@ -10,7 +12,8 @@ const reviewers = demoAccounts.filter((a) => a.role === "Reviewer");
  */
 export function SplitDemo({ single }: { single: () => void }) {
   const [reviewer, setReviewer] = useState<string>(reviewers[0].id),
-    [shown, setShown] = useState<"creator" | "reviewer">("creator");
+    [shown, setShown] = useState<"creator" | "reviewer">("creator"),
+    [rules, setRules] = useState(false);
   const panes = [
     { side: "creator" as const, id: "alex", label: "Creator · Alex Morgan" },
     {
@@ -38,6 +41,9 @@ export function SplitDemo({ single }: { single: () => void }) {
             ))}
           </select>
         </label>
+        <button className="outline" onClick={() => setRules(true)}>
+          Test the rules
+        </button>
         <button className="outline" onClick={single}>
           Single view
         </button>
@@ -61,6 +67,11 @@ export function SplitDemo({ single }: { single: () => void }) {
           <iframe key={p.id} name={"relay:" + p.id} src="/" title={p.label} />
         </section>
       ))}
+      {rules && (
+        <Modal name="Test the rules" close={() => setRules(false)}>
+          <RuleCheck />
+        </Modal>
+      )}
     </div>
   );
 }

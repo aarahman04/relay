@@ -2,6 +2,14 @@ import { api, body, session, mode, limit } from "../../../lib/http";
 import { Problem, User } from "../../../lib/workflow";
 import { database } from "../../../lib/store";
 import { z } from "zod";
+import { headers } from "next/headers";
+import { createHash, timingSafeEqual } from "node:crypto";
+// Constant-time compare so response timing does not leak the password.
+const same = (a = "", b = "") =>
+  timingSafeEqual(
+    createHash("sha256").update(a).digest(),
+    createHash("sha256").update(b).digest(),
+  );
 export const GET = () => api(async () => ({ mode: mode() }));
 export const DELETE = () =>
   api(async () => {
@@ -22,7 +30,12 @@ export const POST = (r: Request) =>
       403,
       "Invalid credentials or account not provisioned.",
     );
-    limit("login", 60);
+    // Per client and account, so one caller cannot lock everyone out.
+    const ip =
+      (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ||
+      "local";
+    limit("login:" + ip, 30);
+    limit("login:" + ip + ":" + (input.email || input.person || ""), 10);
     let id: string,
       ttl = 28800;
     if (auth === "supabase") {
@@ -52,10 +65,12 @@ export const POST = (r: Request) =>
       if (
         auth === "password" &&
         (id === "sam" ||
-          input.password !==
-            (id === "alex"
+          !same(
+            input.password,
+            id === "alex"
               ? process.env.CREATOR_PASSWORD
-              : process.env.REVIEWER_PASSWORD))
+              : process.env.REVIEWER_PASSWORD,
+          ))
       )
         throw denied;
     }

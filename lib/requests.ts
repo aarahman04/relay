@@ -140,7 +140,7 @@ export async function owned(
 }
 export function creator(u: User) {
   if (u.role !== "Creator")
-    throw new Problem(403, "Only creators may edit drafts.");
+    throw new Problem(403, "Only creators can create or edit requests.");
 }
 export async function create(
   u: User,

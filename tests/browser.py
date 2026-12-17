@@ -10,8 +10,6 @@ with sync_playwright() as p:
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('response',lambda r: print(r.status,r.url) if r.status>=400 else None)
-    # Demo opens side by side; this suite drives the single view.
-    page.add_init_script("localStorage.relayLayout='single'")
     page.goto('http://localhost:3012')
     page.wait_for_selector('.title',timeout=45000)
     page.screenshot(path='/tmp/overview.png')
