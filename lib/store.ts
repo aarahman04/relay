@@ -23,10 +23,10 @@ export function database() {
 async function connect(): Promise<Db> {
   const url = databaseUrl();
   if (url) {
-    const client = (await import("postgres")).default(
-      url,
-      { prepare: false, max: 4 },
-    );
+    const client = (await import("postgres")).default(url, {
+      prepare: false,
+      max: 4,
+    });
     const make =
       (c: Pick<typeof client, "unsafe">): Query =>
       async <T>(s: string, a?: string[]) =>
@@ -48,7 +48,12 @@ async function connect(): Promise<Db> {
   await db.exec(await readFile("migrations/002_access.sql", "utf8"));
   await db.exec(await readFile("migrations/003_supabase.sql", "utf8"));
   const query = make(db);
-  if (process.env.SEED !== "false") {
+  if (process.env.SEED !== "false") await seed(query);
+  return { query, tx: (fn) => db.transaction((c) => fn(make(c))) };
+}
+/** Sample requests for alex. Safe to run again: it never overwrites edits. */
+export async function seed(query: Query) {
+  {
     const examples = [
       [
         "Design software subscription",
@@ -141,5 +146,4 @@ async function connect(): Promise<Db> {
         ],
       );
   }
-  return { query, tx: (fn) => db.transaction((c) => fn(make(c))) };
 }

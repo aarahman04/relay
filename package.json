@@ -9,7 +9,8 @@
     "start": "next start",
     "demo": "node scripts/demo.mjs start",
     "typecheck": "tsc --noEmit",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "seed": "node --import tsx scripts/seed.mts"
   },
   "keywords": [],
   "author": "",
