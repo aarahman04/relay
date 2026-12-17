@@ -4,6 +4,7 @@ import { create, list, act, update } from "./requests";
 import { randomUUID } from "node:crypto";
 process.env.RELAY_DATA = "memory://";
 delete process.env.DATABASE_URL;
+delete process.env.POSTGRES_URL;
 const a = { id: "alex", role: "Creator", name: "Alex" } as const,
   b = { id: "jamie", role: "Reviewer", name: "Jamie" } as const;
 const draft = { title: "Sample", description: "Description" };

@@ -1,12 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { explain, Problem, User } from "./workflow";
-import { database } from "./store";
+import { database, databaseUrl } from "./store";
 import { ZodError } from "zod";
 export function mode() {
   if (process.env.SUPABASE_URL || process.env.SUPABASE_ANON_KEY) {
     if (
-      !process.env.DATABASE_URL ||
+      !databaseUrl() ||
       !process.env.SUPABASE_URL?.startsWith("https://") ||
       !process.env.SUPABASE_ANON_KEY
     )
@@ -20,7 +20,7 @@ export function mode() {
   )
     return "password";
   if (
-    !process.env.DATABASE_URL &&
+    !databaseUrl() &&
     !process.env.CREATOR_PASSWORD &&
     !process.env.REVIEWER_PASSWORD &&
     process.env.DEMO_MODE === "true"
@@ -50,7 +50,7 @@ export async function session(id?: string, seconds = 28800) {
     sameSite: "lax",
     path: "/",
     maxAge: seconds,
-    secure: mode() === "supabase" || !!process.env.DATABASE_URL,
+    secure: mode() === "supabase" || !!databaseUrl(),
   });
 }
 export async function account(): Promise<User> {
@@ -78,6 +78,8 @@ export async function account(): Promise<User> {
   throw new Problem(401, "Sign in to continue.");
 }
 const limits = new Map<string, number[]>();
+/** Gives back the most recent hit on `key`, e.g. after a successful sign-in. */
+export const refund = (key: string) => void limits.get(key)?.pop();
 /** Throws 429 once `key` has `max` hits in a minute; `record` false only checks. */
 export function limit(key: string, max: number, record = true) {
   const now = Date.now(),

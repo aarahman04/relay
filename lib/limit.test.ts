@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { limit } from "./http";
+import { limit, refund } from "./http";
 test("rate limit blocks after max and survives key flooding", () => {
   for (let i = 0; i < 3; i++) limit("victim", 3);
   assert.throws(() => limit("victim", 3), { status: 429 });
@@ -14,4 +14,10 @@ test("checking without recording never uses up the allowance", () => {
   limit("check-only", 2);
   limit("check-only", 2);
   assert.throws(() => limit("check-only", 2, false), { status: 429 });
+});
+test("refund gives back a reserved slot", () => {
+  limit("refunded", 1);
+  refund("refunded");
+  limit("refunded", 1);
+  assert.throws(() => limit("refunded", 1), { status: 429 });
 });

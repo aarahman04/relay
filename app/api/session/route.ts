@@ -1,4 +1,4 @@
-import { api, body, session, mode, limit } from "../../../lib/http";
+import { api, body, session, mode, limit, refund } from "../../../lib/http";
 import { Problem, User } from "../../../lib/workflow";
 import { database } from "../../../lib/store";
 import { z } from "zod";
@@ -39,22 +39,27 @@ export const POST = (r: Request) =>
     const ip =
       (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
       "local";
-    // Only failed sign-ins count, so other people's attempts cannot use up
-    // a real user's allowance. The account bucket ignores address, so
-    // rotating IPs cannot brute-force one password. Shortcut: 50 failures a
-    // minute from anywhere still pause that account for a minute; a
-    // distributed gateway limit is the upgrade (see README).
+    // Every attempt reserves a slot before any await, so parallel requests
+    // cannot all slip past the check; success gives the slot back, so only
+    // failures stay counted. The account bucket ignores address, so rotating
+    // IPs cannot brute-force one password. Shortcut: 50 failures a minute
+    // from anywhere still pause that account for a minute; a distributed
+    // gateway limit is the upgrade (see README).
     const buckets: [string, number][] = [
       ["login:ip:" + ip, 30],
       ["login:acct:" + (input.email || input.person || ""), 50],
     ];
-    for (const [key, max] of buckets) limit(key, max, false);
-    try {
-      return await signIn();
-    } catch (e) {
-      if (e === denied) for (const [key, max] of buckets) limit(key, max);
-      throw e;
-    }
+    let blocked: unknown;
+    for (const [key, max] of buckets)
+      try {
+        limit(key, max);
+      } catch (e) {
+        blocked ??= e;
+      }
+    if (blocked) throw blocked;
+    const user = await signIn();
+    for (const [key] of buckets) refund(key);
+    return user;
     async function signIn() {
       let id: string,
         ttl = 28800;

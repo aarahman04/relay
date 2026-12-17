@@ -3,6 +3,17 @@ import type { Item } from "./workflow";
 export type Query = <T = Item>(sql: string, args?: string[]) => Promise<T[]>;
 type Db = { query: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T> };
 const g = globalThis as typeof globalThis & { relayDB?: Promise<Db> };
+/**
+ * DATABASE_URL, or the POSTGRES_URL that Vercel's Supabase integration sets.
+ * Drops its "supa" marker, which Postgres rejects as a startup parameter.
+ */
+export function databaseUrl() {
+  const raw = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!raw) return undefined;
+  const url = new URL(raw);
+  url.searchParams.delete("supa");
+  return url.toString();
+}
 export function database() {
   return (g.relayDB ??= connect().catch((e) => {
     delete g.relayDB;
@@ -10,9 +21,10 @@ export function database() {
   }));
 }
 async function connect(): Promise<Db> {
-  if (process.env.DATABASE_URL) {
+  const url = databaseUrl();
+  if (url) {
     const client = (await import("postgres")).default(
-      process.env.DATABASE_URL,
+      url,
       { prepare: false, max: 4 },
     );
     const make =
@@ -34,6 +46,7 @@ async function connect(): Promise<Db> {
       (await c.query<T>(s, a)).rows;
   await db.exec(await readFile("migrations/001_workspace.sql", "utf8"));
   await db.exec(await readFile("migrations/002_access.sql", "utf8"));
+  await db.exec(await readFile("migrations/003_supabase.sql", "utf8"));
   const query = make(db);
   if (process.env.SEED !== "false") {
     const examples = [
