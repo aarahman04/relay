@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { limit } from "./http";
+test("rate limit blocks after max and survives key flooding", () => {
+  for (let i = 0; i < 3; i++) limit("victim", 3);
+  assert.throws(() => limit("victim", 3), { status: 429 });
+  // Flooding with new keys evicts the oldest keys, but the victim's
+  // counter was just used, so it is not reset by a mass clear.
+  for (let i = 0; i < 4990; i++) limit("flood" + i, 1);
+  assert.throws(() => limit("victim", 3), { status: 429 });
+});

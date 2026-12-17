@@ -30,12 +30,16 @@ export const POST = (r: Request) =>
       403,
       "Invalid credentials or account not provisioned.",
     );
-    // Per client and account, so one caller cannot lock everyone out.
+    // The right-most X-Forwarded-For hop is added by the platform's proxy;
+    // earlier hops are client-controlled and must not key a limit.
     const ip =
-      (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ||
+      (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
       "local";
-    limit("login:" + ip, 30);
-    limit("login:" + ip + ":" + (input.email || input.person || ""), 10);
+    limit("login:ip:" + ip, 30);
+    // Per account regardless of address, so rotating IPs cannot brute-force
+    // one password. Shortcut: an attacker can briefly slow one account's
+    // sign-in; a distributed gateway limit is the upgrade (see README).
+    limit("login:acct:" + (input.email || input.person || ""), 20);
     let id: string,
       ttl = 28800;
     if (auth === "supabase") {

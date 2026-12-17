@@ -83,8 +83,13 @@ export function limit(key: string, max: number) {
     recent = (limits.get(key) || []).filter((t) => t > now - 60000);
   if (recent.length >= max)
     throw new Problem(429, "Too many attempts. Try again in a minute.");
-  if (limits.size > 5000) limits.clear();
+  limits.delete(key);
   limits.set(key, [...recent, now]);
+  // Evict the least recently used keys; never reset everyone's counters.
+  for (const old of limits.keys()) {
+    if (limits.size <= 5000) break;
+    limits.delete(old);
+  }
 }
 export async function body(req: Request, max = 48000) {
   if (
