@@ -184,7 +184,6 @@ sub {
 .mast,
 nav,
 .sideTools,
-.theme,
 .bar,
 .intro,
 .tools,
@@ -207,7 +206,7 @@ header {
   background: var(--panel);
 }
 .mast {
-  height: 74px;
+  height: 68px;
 }
 .logo {
   padding: 0;
@@ -226,8 +225,8 @@ button.logo:hover:enabled {
 }
 nav {
   height: 100%;
-  margin-left: 52px;
-  gap: 32px;
+  margin-left: 44px;
+  gap: 26px;
 }
 nav button {
   color: var(--soft);
@@ -254,39 +253,33 @@ nav button.current:after {
 }
 .sideTools {
   margin-left: auto;
-  gap: 18px;
+  gap: 8px;
 }
-.theme {
-  background: var(--subtle);
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--edge);
-  border-radius: 11px;
+.sideBySide {
+  color: var(--accent);
+  background: var(--fog);
+  padding: 9px 14px;
+  font-size: 13px;
+  margin-right: 10px;
 }
-.theme button {
-  padding: 6px 9px;
-  border-radius: 7px;
-  color: var(--quiet);
+.appearance {
+  padding: 8px;
+  color: var(--soft);
 }
-.theme svg {
-  width: 16px;
-  height: 16px;
+.appearance svg, .bell svg {
+  width: 19px;
+  height: 19px;
 }
-.theme button[aria-pressed="true"] {
-  background: var(--panel);
-  color: var(--type);
-  box-shadow:
-    0 1px 4px #13222120,
-    0 0 0 1px var(--edge);
+.paneIdentity {
+  text-align: left;
+  padding: 0;
+  gap: 10px;
+  font-weight: 600;
 }
 .bell {
   position: relative;
   padding: 7px;
   color: var(--soft);
-}
-.bell svg {
-  width: 21px;
-  height: 21px;
 }
 .bell span {
   position: absolute;
@@ -299,6 +292,7 @@ nav button.current:after {
   font-size: 10px;
 }
 .profile {
+  margin-left: 10px;
   border-left: 1px solid var(--edge);
   border-radius: 0;
   padding: 0 0 0 22px;
@@ -750,10 +744,14 @@ button.person,
   padding: 12px;
   background: var(--subtle);
 }
-button.person:disabled {
+button.person[aria-current="true"] {
   opacity: 1;
   color: var(--accent);
   background: var(--highlight);
+}
+button.person[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
 }
 button.person svg:last-child {
   margin-left: auto;
@@ -967,6 +965,28 @@ textarea {
 .pair input {
   text-transform: none;
 }
+.notes textarea {
+  margin: 10px 0;
+}
+.aiProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aiProgress svg {
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aiProgress svg {
+    animation: aiSpin 1s linear infinite;
+  }
+}
+@keyframes aiSpin {
+  to { transform: rotate(360deg); }
+}
+.template {
+  flex-wrap: wrap;
+}
 .template select {
   width: auto;
   font-size: 14px;
@@ -1039,6 +1059,41 @@ output {
     transition:
       background 0.15s,
       color 0.15s;
+  }
+  .person[aria-busy="true"] svg {
+    animation: aiSpin 0.85s linear infinite;
+  }
+  dialog[open]:not(.drawer), .mobileMenu {
+    animation: reveal 200ms cubic-bezier(.2,.8,.2,1);
+  }
+  dialog[open]::backdrop, .shade, .loading, output {
+    animation: fadeIn 180ms ease-out;
+  }
+  main.wrap, .login, .splitBar, .callout {
+    animation: reveal 280ms cubic-bezier(.2,.8,.2,1);
+  }
+  .split > section, main.wrap[data-pane] {
+    animation: openPane 420ms cubic-bezier(.2,.8,.2,1);
+    --offset: -24px;
+  }
+  .split > section:last-child, main.wrap[data-pane]:not([data-pane="alex"]) {
+    --offset: 24px;
+  }
+  .split {
+    overflow: hidden;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 320ms;
+    animation-timing-function: ease-in-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+  }
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes openPane {
+    from { opacity: 0; transform: translateX(var(--offset)); }
   }
   .drawer {
     animation: enter 0.2s ease-out;
@@ -1227,13 +1282,6 @@ output {
   }
   .sideTools {
     gap: 6px;
-  }
-  .theme button {
-    padding: 7px 8px;
-  }
-  .theme svg {
-    width: 15px;
-    height: 15px;
   }
   .bell {
     padding: 7px;
@@ -1503,9 +1551,6 @@ input[type="file"]::file-selector-button {
 .banner button {
   padding: 11px 17px;
 }
-header .switch {
-  font-size: 13px;
-}
 .tabs {
   display: flex;
   gap: clamp(12px, 2.4vw, 35px);
@@ -1684,9 +1729,6 @@ header .switch {
   .table .badge {
     font-size: 12px;
   }
-  header .switch svg {
-    display: none;
-  }
 }
 @media (max-width: 800px) {
   .banner {
@@ -1741,11 +1783,6 @@ header .switch {
   .banner button {
     font-size: 13px;
     padding: 10px 13px;
-  }
-  header .switch {
-    font-size: 12px;
-    padding: 7px;
-    white-space: nowrap;
   }
   .profile {
     padding-left: 2px;
@@ -1830,9 +1867,6 @@ header .switch {
   .banner {
     background-position: left bottom,left bottom,right -112px bottom;
   }
-  .mast .theme button {
-    padding: 6px;
-  }
   .mast .sideTools {
     gap: 4px;
   }
@@ -1849,9 +1883,6 @@ header .switch {
   }
 }
 @media (max-width: 365px) {
-  .mast .logo svg {
-    display: none;
-  }
   .tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1882,9 +1913,18 @@ header .switch {
   border-bottom: 1px solid var(--edge);
   font-size: 14px;
 }
-.splitBar span {
-  color: var(--soft);
-  flex: 1;
+.splitBar .logo {
+  margin-right: auto;
+  padding: 0;
+  font-size: 23px;
+}
+.splitBar .logo svg {
+  width: 27px;
+}
+.splitBar button:not(.logo) {
+  border: 1px solid var(--stroke);
+  font-size: 13px;
+  min-height: 36px;
 }
 .splitBar label {
   display: flex;
@@ -1902,14 +1942,6 @@ header .switch {
   min-width: 0;
   background: var(--paper);
 }
-.paneLabel {
-  margin: 0;
-  padding: 6px 18px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--fog);
-}
 .split iframe {
   flex: 1;
   width: 100%;
@@ -1921,10 +1953,6 @@ header .switch {
 @media (max-width: 1099px) {
   .split {
     grid-template: auto auto 1fr / 1fr;
-  }
-  .splitBar span {
-    flex-basis: 100%;
-    order: 3;
   }
   .splitTabs {
     display: flex;
@@ -1946,12 +1974,24 @@ header .switch {
   .split section:not(.shown) {
     display: none;
   }
-  .paneLabel {
+}
+@media (max-width: 800px) {
+  .splitBar {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .splitBar label {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    font-size: 13px;
+  }
+  .splitBar .logo svg {
     display: none;
   }
-}
-/* No room in the phone header for this button. */
-@media (max-width: 640px) {
+  .splitBar button:not(.logo) {
+    padding: 6px 8px;
+  }
   header .sideBySide {
     display: none;
   }
@@ -1983,42 +2023,6 @@ header .switch {
 }
 .rules .fail {
   color: var(--error);
-}
-/* Demo tips strip (app/page.tsx) */
-.demoTips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin-bottom: 16px;
-  padding: 12px 44px 12px 16px;
-  position: relative;
-  border: 1px solid var(--accent);
-  border-radius: 14px;
-  background: var(--fog);
-  font-size: 14px;
-}
-.demoTips strong {
-  flex-basis: 100%;
-}
-.demoTips button {
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-.demoTips span {
-  color: var(--soft);
-  margin-right: 8px;
-}
-.demoTips .hide {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  border: 0;
-  background: none;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--soft);
 }
 /* One-click demo sign-in (components/Login.tsx) */
 .login .quick {

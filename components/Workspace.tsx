@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   Bell,
-  BookOpen,
   ChartNoAxesCombined,
   Check,
   ChevronDown,
@@ -11,8 +10,8 @@ import {
   Files,
   FilePenLine,
   Moon,
+  LoaderCircle,
   Sun,
-  Inbox,
   ArrowRight,
   ArrowLeftRight,
   Columns2,
@@ -31,6 +30,21 @@ export function Avatar({ name }: { name: string }) {
         .join("")
         .slice(0, 2)}
     </b>
+  );
+}
+export function Wordmark() {
+  return (
+    <>
+      {" "}
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path
+          d="M0 5h22a7 7 0 0 1 0 14h-5l-5-6h9a1.5 1.5 0 0 0 0-3H4ZM0 13h8l12 15h-8Z"
+          fill="currentColor"
+        />
+        <path d="M16 20h8l7 8h-8z" fill="#44b487" />
+      </svg>
+      Relay
+    </>
   );
 }
 export function Header({
@@ -62,7 +76,6 @@ export function Header({
           setMenu(false);
         }}
       >
-        <Inbox />
         Requests
       </button>
       <button
@@ -71,9 +84,18 @@ export function Header({
           setMenu(false);
         }}
       >
-        <BookOpen />
         How it works
       </button>
+      {mode === "demo" && (
+        <button
+          onClick={() => {
+            setMenu(false);
+            open("Test the rules");
+          }}
+        >
+          Test the rules
+        </button>
+      )}
     </>
   );
   return (
@@ -91,60 +113,52 @@ export function Header({
         >
           {menu ? <X /> : <Menu />}
         </button>
-        <button className="logo" onClick={() => nav(home)}>
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path
-              d="M0 5h22a7 7 0 0 1 0 14h-5l-5-6h9a1.5 1.5 0 0 0 0-3H4ZM0 13h8l12 15h-8Z"
-              fill="currentColor"
-            />
-            <path d="M16 20h8l7 8h-8z" fill="#44b487" />
-          </svg>
-          Relay
-        </button>
+        {mode === "pane" ? (
+          <button className="paneIdentity" onClick={() => nav(home)}>
+            <Avatar name={user.name} />
+            <span>
+              {user.name}
+              <sub>{user.role}</sub>
+            </span>
+          </button>
+        ) : (
+          <button className="logo" onClick={() => nav(home)}>
+            <Wordmark />
+          </button>
+        )}
         <nav>{links}</nav>
         {menu && (
           <>
             <div className="shade" onClick={() => setMenu(false)} />
-            <div className="mobileMenu">{links}</div>
+            <div className="mobileMenu">
+              {links}
+              {mode === "demo" && (
+                <button
+                  onClick={() => {
+                    setMenu(false);
+                    open("Side by side");
+                  }}
+                >
+                  Side by side
+                </button>
+              )}
+            </div>
           </>
         )}
         <div className="sideTools">
           {mode === "demo" && (
-            <button
-              className="switch outline"
-              onClick={() => open("Switch role")}
-            >
-              <ArrowLeftRight />
-              Switch role
+            <button className="sideBySide" onClick={() => open("Side by side")}>
+              <Columns2 /> Side by side
             </button>
           )}
-          {mode === "demo" && (
-            <button
-              className="switch outline sideBySide"
-              onClick={() => open("Side by side")}
-            >
-              <Columns2 />
-              Side by side
-            </button>
-          )}
-          <div className="theme" role="group" aria-label="Appearance">
-            <button
-              title="Light mode"
-              aria-label="Light mode"
-              aria-pressed={!dark}
-              onClick={() => theme(false)}
-            >
-              <Sun />
-            </button>
-            <button
-              title="Dark mode"
-              aria-label="Dark mode"
-              aria-pressed={dark}
-              onClick={() => theme(true)}
-            >
-              <Moon />
-            </button>
-          </div>
+          <button
+            className="appearance"
+            title={dark ? "Light mode" : "Dark mode"}
+            aria-label={dark ? "Light mode" : "Dark mode"}
+            onClick={() => theme(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
           <button
             aria-label="Notifications"
             title="Notifications"
@@ -154,18 +168,21 @@ export function Header({
             <Bell />
             {unread > 0 && <span>{unread}</span>}
           </button>
-          <button
-            className="profile"
-            title={mode === "demo" ? "Switch demo role" : "Account"}
-            onClick={() => open(mode === "demo" ? "Switch role" : "Account")}
-          >
-            <Avatar name={user.name} />
-            <span>
-              {user.name}
-              <sub>{user.role}</sub>
-            </span>
-            <ChevronDown />
-          </button>
+          {mode !== "pane" && (
+            <button
+              aria-label={user.name + " " + user.role}
+              className="profile"
+              title={mode === "demo" ? "Switch demo role" : "Account"}
+              onClick={() => open(mode === "demo" ? "Switch role" : "Account")}
+            >
+              <Avatar name={user.name} />
+              <span>
+                {user.name}
+                <sub>{user.role}</sub>
+              </span>
+              <ChevronDown />
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -174,11 +191,13 @@ export function Header({
 export function RolePicker({
   user,
   done,
+  onPending,
 }: {
   user: User;
-  done: (u: User) => void;
+  done: (u: User) => Promise<void>;
+  onPending: (pending: boolean) => void;
 }) {
-  const [busy, set] = useState(false),
+  const [pending, setPending] = useState(""),
     [error, fail] = useState("");
   return (
     <>
@@ -190,15 +209,21 @@ export function RolePicker({
         <button
           className="person"
           key={id}
-          disabled={busy || id === user.id}
+          aria-current={id === user.id}
+          aria-busy={pending === id}
+          disabled={!!pending || id === user.id}
           onClick={async () => {
-            set(true);
+            setPending(id);
+            onPending(true);
+            fail("");
             try {
               const u = await call("session", "POST", { person: id });
-              done(u);
+              await done(u);
             } catch (e) {
               fail((e as Error).message);
-              set(false);
+              setPending("");
+            } finally {
+              onPending(false);
             }
           }}
         >
@@ -207,7 +232,13 @@ export function RolePicker({
             {name}
             <sub>{role}</sub>
           </span>
-          {id === user.id ? <Check /> : <ArrowRight />}
+          {pending === id ? (
+            <LoaderCircle />
+          ) : id === user.id ? (
+            <Check />
+          ) : (
+            <ArrowRight />
+          )}
         </button>
       ))}
       {error && <p role="alert">{error}</p>}
@@ -246,7 +277,7 @@ export function Guide({
           <strong>Review the submission</strong>
           <p>
             {demo
-              ? "Choose Switch role, then Jamie Lee, the Reviewer. "
+              ? "Open your profile and choose Jamie Lee, the Reviewer. "
               : "Sign in as a Reviewer. "}
             Open the submitted request in Pending approvals. Approve it or enter
             a reason to reject it, then confirm.

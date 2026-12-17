@@ -1,4 +1,4 @@
-import { extract } from "../../../lib/extract";
+import { extract, extractionModel } from "../../../lib/extract";
 import { account, api, body, limit } from "../../../lib/http";
 import { Problem } from "../../../lib/workflow";
 import { creator } from "../../../lib/requests";
@@ -11,8 +11,8 @@ export const POST = (r: Request) =>
     const { notes } = z
       .strictObject({ notes: z.string().trim().min(1).max(8000) })
       .parse(await body(r));
-    const key = process.env.OPENAI_API_KEY;
-    if (!key)
+    const model = extractionModel();
+    if (!model)
       throw new Problem(503, "AI is unavailable. Enter the request manually.");
-    return extract(notes, key);
+    return extract(notes, model);
   });

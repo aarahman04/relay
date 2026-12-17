@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { demoAccounts } from "./views";
 import { Modal } from "./shared";
+import { Wordmark } from "./Workspace";
 import { RuleCheck } from "./RuleCheck";
 
 const reviewers = demoAccounts.filter((a) => a.role === "Reviewer");
@@ -19,21 +20,21 @@ export function SplitDemo({ single }: { single: () => void }) {
     {
       side: "reviewer" as const,
       id: reviewer,
-      label:
-        "Reviewer · " + reviewers.find((r) => r.id === reviewer)!.name,
+      label: "Reviewer · " + reviewers.find((r) => r.id === reviewer)!.name,
     },
   ];
   return (
     <div className="split">
       <div className="splitBar">
-        <strong>Relay demo</strong>
-        <span>
-          Both sides of the workflow at once. Changes in one pane show up in
-          the other.
-        </span>
+        <button className="logo" onClick={single} aria-label="Relay home">
+          <Wordmark />
+        </button>
         <label>
           Reviewer
-          <select value={reviewer} onChange={(e) => setReviewer(e.target.value)}>
+          <select
+            value={reviewer}
+            onChange={(e) => setReviewer(e.target.value)}
+          >
             {reviewers.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -62,7 +63,6 @@ export function SplitDemo({ single }: { single: () => void }) {
       </div>
       {panes.map((p) => (
         <section key={p.side} className={shown === p.side ? "shown" : ""}>
-          <p className="paneLabel">{p.label}</p>
           {/* key remounts the pane when the reviewer changes */}
           <iframe key={p.id} name={"relay:" + p.id} src="/" title={p.label} />
         </section>

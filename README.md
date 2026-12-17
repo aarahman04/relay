@@ -1,140 +1,79 @@
 # Relay
 
-A request workspace built with Next.js App Router, strict TypeScript, Zod and PostgreSQL. The local demo runs without database infrastructure.
+[Open the live workspace](https://relay-dun-one.vercel.app) · [Download the demo video (MP4, 4:15, 270 MB)](https://github.com/aarahman04/relay/releases/download/demo/relay-demo.mp4)
 
-![Creator workspace](docs/overview.png)
+Relay helps a team track requests from a private draft to a recorded decision. A creator submits a request, a reviewer approves it or explains why it was rejected, and both can see the history.
 
-## Run locally
+## Try the live demo
 
-Use Node 24 or newer and npm. From the repository root, on Windows, macOS or Linux:
+1. Choose **Open both side by side** on the sign-in page to work as Alex Morgan (Creator) and Jamie Lee (Reviewer).
+2. As Alex, open **New request**, choose **Fill example** and select **Submit for review**. To try a private draft first, choose **Save draft** and submit it later.
+3. As Jamie, open the request under **Pending approvals**. Approve it or reject it with a reason. Return to Alex’s view to see the decision and feedback.
 
-    npm ci
-    npm run dev
+The demo accounts are shared. Use sample data only. **Fill example** and **Tab** in an untouched title field insert a fixed example. The recording demonstrates **Create from notes** with a local AI model. The hosted demo has no model connected.
 
-Open http://localhost:3000. No database or accounts to set up. The demo opens as Alex (Creator). A **demo tips** strip at the top points to the extras: **Side-by-side view** puts Alex on the left and a reviewer on the right, each acting as their own account. A change in one pane appears in the other at once, so you never need to switch roles. The **Reviewer** picker at the top swaps between Jamie and Sam, which you need for the two-approval mode (APPROVAL_STAGES=2). On narrow screens the panes become tabs. **Test the rules** (tips strip or side-by-side top bar) sends nine forbidden actions straight to the API (a reviewer creating a request, a creator approving, approving twice, a blank title, a rejection with no reason and more) and shows the server's 403, 404, 409 or 422 answer for each. The screens hide those actions, so this is where you can watch the backend enforce them. **Single view** returns to one account with **Switch role**; **Side by side** in the header, or the tips strip, goes back. The browser remembers your choice. For a compiled local demo use npm run build followed by npm run demo. Use one process at a time for each embedded PGlite directory. The default is .data. Set SEED=false before first startup for an empty workspace. Do not expose demo mode publicly.
+## Local setup
 
-### Try the assignment workflow
+Install Node.js 24 and npm, then run these commands from the repository root.
 
-1. As **Alex Morgan (Creator)** select **New request** and enter a title and description. **Submit for review** creates the private draft and sends it for review in one transaction. **Save draft** keeps it private so you can edit or attach a file.
-2. To send a saved draft, choose **Submit** in its row, then confirm. A creator can cancel a draft or a request awaiting approval before a decision.
-3. In the reviewer pane, the request is already in **Pending approvals**. Choose a title to read the details or use **Approve** or **Reject** to start a decision. Enter a reason for a rejection and confirm. The request moves to **Decision history**.
-4. In Alex’s pane, the request shows the decision and the reviewer’s feedback. Use separate requests to demonstrate approval, rejection and cancellation. Every pane still goes through the same server-side permission checks: the reviewer pane has no **New request**, and the creator pane has no **Approve**.
-
-The tabs count all requests visible to the current user, grouped by current status. The API status Submitted appears as **Awaiting approval** for creators and **Pending** for reviewers. Search and filters narrow results within the selected view. Notifications show activity by others. Open the ellipsis beside Filters to see Insights, save a view or export CSV.
-
-**How it works** opens a guide inside the app. On small screens, open the menu first. The sun and moon controls set the appearance for this browser.
-
-![Reviewer workspace](docs/reviewer.png)
-
-The assignment requires server-side role checks and identifies users by ID and role. It does not prescribe login, registration, or an authentication provider. Demo switching and the side-by-side panes are a test convenience: in demo mode only, each pane names its account in an X-Relay-As header, which the server ignores in every other mode. The protected configuration below disables it. Rejection feedback and the optional second approval extend the basic requirements.
-
-### Workflow
-
-| From | Creator and owner | Reviewer |
-| --- | --- | --- |
-| Draft | Edit, attach, submit, cancel | No access |
-| Submitted | Cancel, comment | Approve, reject with feedback, comment |
-| Approved, Rejected, Cancelled | Read, comment, duplicate | Read and comment on previously submitted requests |
-
-Decisions and cancellation are terminal. Drafts cancelled before submission remain private. An optional APPROVAL_STAGES=2 on new requests requires two different reviewers to approve. The first approval records an endorsement while the status remains Submitted. A different reviewer can still reject. Configure two reviewers before enabling this. Default is one.
-
-### Architecture
-
-```mermaid
-flowchart TD
-  UI[Next.js workspace] --> API[App Router API]
-  API --> Session[Opaque HTTP-only sessions]
-  Session --> Auth[Supabase Auth or local accounts]
-  API --> Validation[Zod and ownership checks]
-  Validation --> Workflow[Transition and version checks]
-  Workflow --> DB[(PostgreSQL with row security)]
-  DB --> Events[Activity and feedback]
-  API --> Extract[Optional structured OpenAI extraction]
+```sh
+npm ci
+npm run dev
 ```
 
-The database migration adds profiles, requests, append-only events, comments, private attachments and expiring sessions. Server transactions switch into the restricted relay_member role and bind the authenticated profile for row policies. Session operations use the trusted server connection. Only server code receives database credentials. Draft creation accepts a UUID Idempotency-Key. The browser reuses it across retries. Writes lock the request, validate its version, and record events atomically. Imported records show an import marker where historical actions are unknown.
+Open [localhost:3000](http://localhost:3000). A fresh checkout opens as Alex with sample data. The embedded PostgreSQL database (PGlite) persists in `.data`. No credentials or database service are required. Run only one server per data directory.
 
-Filters and selected IDs use URL parameters. Saved views and theme preferences use local storage. Draft edits recover in the same tab using session storage, including on reload. Explicit sign-out clears that tab’s recovery data. Use trusted browsers. Notifications show the latest twenty incoming events, with read position stored locally. Visible dashboards refresh every 15 seconds and on focus. Deadline reminders appear in the dashboard. The CSV export reflects current filters. One private attachment per draft can be replaced, up to 1 MiB. Files are served as downloads and are not malware scanned.
+For a local sign-in screen, set distinct `CREATOR_PASSWORD` and `REVIEWER_PASSWORD` values in `.env.local` and restart the server. The hosted sign-in page uses Supabase and the public demo setting described below.
 
-## Requirements and assumptions
+## Create from notes with local AI
 
-The PRD covers the workflow. The Supabase, structured extraction and dashboard requirements below are not in the PRD; they are this project's own targets.
+1. Install [Ollama](https://ollama.com/download) on the machine running Relay. If the service is stopped, start `ollama serve` in a separate terminal.
+2. Run `ollama pull qwen3:1.7b`. Add `RELAY_OLLAMA_MODEL=qwen3:1.7b` to `.env.local` in the repository root and restart `npm run dev`.
+3. As Alex, open **New request → Create from notes**. Paste the example below and select **Generate preview with AI**.
 
-| Requirement | Where it is met | Checked by |
+> Urgent, need 2 monitors for a new hire, USD 400 total, deliver by 2026-12-28.
+
+Review the suggested title, description, category, priority, amount and date. Apply the suggestion, edit any fields and save or submit when ready. Use an explicit `YYYY-MM-DD` date to avoid ambiguity.
+
+The server asks Ollama for structured JSON and validates it with Zod. The model cannot submit a request or change its status. If extraction fails, the creator can continue manually. Running inference locally avoids a paid API and keeps the notes on the machine running the model. Saved requests use the configured database.
+
+## Workflow assumptions
+
+| State | Creator who owns the request | Reviewer |
 | --- | --- | --- |
-| Create a Draft with required title and description; reject invalid input (US1) | lib/workflow.ts draft schema, lib/requests.ts create | tests/api.mjs (201 Draft, 422 "Description is required.") |
-| Only the owning Creator submits a Draft (US2) | transition() in lib/workflow.ts | lib/workflow.test.ts (all 40 role × status × action cases), tests/api.mjs |
-| Only a Reviewer approves or rejects, only from Submitted (US3) | transition() | lib/workflow.test.ts, tests/api.mjs (403, 409) |
-| Creator cancels before a decision (US4) | transition() | lib/workflow.test.ts, tests/api.mjs (409 on approved) |
-| Structured errors and proper status codes | lib/http.ts api() | tests/api.mjs |
-| Runs locally with no extra infrastructure | Embedded PGlite in lib/store.ts | npm run dev |
-| **Supabase:** sign in with Supabase Auth, store data in Supabase Postgres, row-level security per user | app/api/session/route.ts, migrations/, lib/requests.ts scoped() | lib/db.test.ts (row security); Supabase sign-in needs a real project |
-| **Structured LLM extraction:** notes become a typed, schema-checked request; never changes status; human reviews before saving | lib/extract.ts (JSON schema + Zod), components/Editor.tsx | lib/extract.test.ts (mocked provider) |
-| **Responsive dashboard:** counts per status, search, filters, insights, works from 320 px to desktop | components/Table.tsx, Panels.tsx, app/style.css | tests/browser.py (overflow at 7 widths) |
+| Draft | Edit, attach a file, submit or cancel | No access |
+| Submitted | Comment or cancel before a final decision | Approve, reject with a reason or comment |
+| Approved, Rejected or Cancelled | Read the history or duplicate as a new request | Read previously submitted requests |
 
-Assumptions:
+- A title and description are required. The owner can edit request fields only while the request is a draft.
+- Cancellation is allowed before a final decision. A draft cancelled before submission stays private.
+- Approval, rejection and cancellation are final. A rejection requires feedback so the creator can address it in a new request.
+- One approval is sufficient by default. With `APPROVAL_STAGES=2`, two distinct reviewers must approve. The first endorsement leaves the request submitted.
 
-- "Cancel only if not Approved" is read together with "cancel before approval": a Creator can cancel a Draft or a Submitted request. Rejected and Cancelled requests are final too.
-- Only the Creator who made a request can submit, edit or cancel it. Reviewers never see Drafts.
-- A rejection must include a reason, so the Creator knows what to fix.
-- The PRD allows in-memory storage; this project uses an embedded Postgres so the same SQL and row security run locally and on Supabase.
-- Login is not part of the PRD. The demo picks an account; Supabase or password mode is used outside the demo.
-- Extraction uses OpenAI because its structured-output mode enforces the JSON schema. Without a key the feature is hidden and requests are entered by hand.
+## Design decisions
 
-## Production setup
+- **Server-side permissions.** Next.js App Router handlers check identity, ownership and workflow rules. PostgreSQL row policies restrict each transaction to the acting profile. Hiding buttons in the UI is only a convenience.
+- **Consistent validation.** The browser and server share TypeScript and Zod rules in [lib/workflow.ts](lib/workflow.ts). The server validates every write, including fields suggested by AI.
+- **Concurrent reviews.** [Request writes](lib/requests.ts) lock the row and check its version. If two reviewers act on the same version, the second sees a conflict. Recording the decision and history in one transaction keeps them consistent. An idempotency key prevents duplicate drafts on retry.
+- **Local and hosted storage.** PGlite lets reviewers run the workflow offline after installation. Supabase provides hosted PostgreSQL and authentication. Both use the same workflow queries and row policies.
+- **Responsive views.** The side-by-side demo switches to tabs on narrow screens. Search and filters live in the URL so a filtered view can be reopened.
 
-1. Provision a dedicated PostgreSQL database and Supabase Auth project. Apply migrations/001_workspace.sql followed by migrations/002_access.sql with psql -v ON_ERROR_STOP=1 or the SQL editor. The migration principal must be able to create a restricted role and grant membership. Use that trusted principal for server connections or provision equivalent permissions. Use a TLS database URL. Hosted databases are never auto-seeded with requests.
-2. Create Supabase Auth email/password accounts. Provision their profile IDs explicitly using the corresponding auth UUIDs. Self-registration alone grants no workspace access. Example with psql variables supplied by the administrator:
+## Hosted setup with Supabase
 
-       INSERT INTO relay_profiles(id,name,role)
-       VALUES (:'creator_uuid','Alex Morgan','Creator'),
-              (:'reviewer_uuid','Jamie Lee','Reviewer');
-
-3. Set DATABASE_URL, SUPABASE_URL and SUPABASE_ANON_KEY as server environment variables. .env.example lists every setting. The server exchanges credentials with Supabase and uses an opaque local session capped at the provider token lifetime or eight hours. Logout revokes the local session. Password changes at the provider do not instantly revoke independent local sessions. Remove matching relay_sessions rows for immediate administrative revocation.
-To fill a hosted database with the sample requests, run `node --import tsx --env-file=<env file> scripts/seed.mts` (or `npm run seed` with the variables set).
-
-Optional, Supabase mode only: set PUBLIC_DEMO=true to add one-click sign-in as the built-in demo profiles (Alex, Jamie) plus the side-by-side view and Test the rules on the sign-in page. Anyone can then act as those demo profiles without signing in: create requests, upload files, and (as Jamie or Sam) see and decide anything submitted, including from real accounts. Nobody can sign in as a real account this way. Use it only for a public demo, and remove PUBLIC_DEMO and redeploy afterwards.
-
-4. Run npm ci, npm run build and npm start on a Node host, or build the included Dockerfile. Require HTTPS. Check GET /api/health. The app will refuse unconfigured production authentication. For isolated testing instead of Supabase, set distinct CREATOR_PASSWORD and REVIEWER_PASSWORD values for Alex and Jamie. The production command does not set DEMO_MODE.
-5. Configure provider backups and periodically test restores on a separate database. Back up local .data only with the server stopped. Forward structured error IDs to your logging platform. Set a distributed login limit at the gateway before serving external traffic. In-process limits do not coordinate across replicas.
-
-## AI
-
-Optional OPENAI_API_KEY enables Create from notes. Only paste information authorized for OpenAI. Structured output includes title, description, category, priority, due date, amount, quantity, department, justification and missing-information prompts. Users review suggestions before applying them. AI cannot change request status. Ambiguous deadlines should stay empty. Configure spending controls with the provider. Six extractions per profile per minute are permitted per process.
-
-## HTTP interface
-
-Add ?submit=true to POST or PUT /api/requests to save and submit in the same transaction. Send JSON with the session cookie. Responses include X-Request-Id. Validation errors use error and issues. Malformed bodies return 400, authentication and permission problems 401/403, unavailable records 404, conflicting changes 409, invalid bodies 422 and rate limits 429.
-
-| Endpoint | Purpose |
-| --- | --- |
-| GET, POST, DELETE /api/session | Read auth mode, sign in, sign out |
-| GET /api/requests | Filter by q, status (comma-separated), priority, since, sort, asc, page (zero-based), size (1–50) |
-| GET /api/requests?id=1042 | Authorized detail and activity |
-| POST /api/requests | Create with title and description, optional typed fields |
-| PUT /api/requests | Edit using id, version and draft |
-| PATCH /api/requests | Send id, version, action and optional comment |
-| GET, POST /api/files | Download by id or upload id, name and base64 content |
-| POST /api/extract | Extract structured fields from notes |
-
-## Project layout
-
-| Path | What lives there |
-| --- | --- |
-| lib/workflow.ts | Statuses, Zod schemas and the transition rules shared by server and browser |
-| lib/requests.ts | Request queries and writes, each inside a row-secured transaction |
-| lib/http.ts, lib/store.ts | Sessions, auth modes, JSON handling, database connection and demo seed |
-| app/api/*/route.ts | Thin HTTP handlers that call lib |
-| app/page.tsx | Workspace screen: wires URL filters, data and dialogs together |
-| components/views.ts | URL filter defaults, built-in views, status labels, demo accounts |
-| components/SplitDemo.tsx | Demo-only side-by-side creator and reviewer panes |
-| components/RuleCheck.tsx | Demo-only panel that sends forbidden actions to the API and shows the refusals |
-| components/useDashboard.ts | Loads and auto-refreshes the dashboard |
-| components/Panels.tsx | Small dialogs: account, notifications, commands, insights, filters, view options |
-| components/Table, Details, Editor, Workspace, Login | Request list, request drawer, editor, header and guide, sign-in |
+1. Create a dedicated Supabase project. Copy the relevant settings from [.env.example](.env.example) into `.env.local` and configure the same variables on the host. Set `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Keep database credentials server-side.
+2. After `npm ci`, run `node --env-file=.env.local scripts/migrate.mjs`. This applies all SQL files in [migrations](migrations) in order. Use a connection allowed to create the restricted database role and grant membership.
+3. Create email/password users in Supabase Auth. Insert a matching row in `relay_profiles` for each user, using the Auth UUID as `id`, a display `name` and the role `Creator` or `Reviewer`. Registration alone grants no workspace access.
+4. For a dedicated public sandbox, seed the sample profiles and requests with `node --import tsx --env-file=.env.local scripts/seed.mts` and set `PUBLIC_DEMO=true`. This enables passwordless demo access, including reviewer decisions on submitted requests. Keep this setting off for private workspaces.
+5. Run `npm run build` and `npm start` on a Node host or deploy to Vercel with the server variables configured. Check [the health endpoint](https://relay-dun-one.vercel.app/api/health) on the deployed host.
 
 ## Verification
 
-Run npm run typecheck for strict types and npm test for workflow, validation-message, database and mocked extraction tests. Run npm run build for strict compilation. The GitHub Actions workflow starts separate in-memory servers for tests/api.mjs and tests/browser.py. Use only disposable databases for these tests. The browser suite requires Python Playwright with Chromium. The workflow lives in .github/workflows/checks.yml.
+```sh
+npm run typecheck
+npm test
+npm run build
+```
 
-[Dark dashboard](docs/nightview.png) · [Mobile dashboard](docs/mobile.png) · [Review panel](docs/detail.png)
+The automated tests cover workflow transitions, permissions, database behavior, validation and AI extraction with a mocked provider. Use the local Ollama steps above to check real inference.
+
+The [CI workflow](.github/workflows/checks.yml) also runs [API](tests/api.mjs) and [browser](tests/browser.py) checks against disposable databases. These checks write data. Keep them separate from the shared demo.

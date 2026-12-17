@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { Plus, ArrowUpRight } from "lucide-react";
 import { Header, RolePicker, Guide } from "../components/Workspace";
 import { Item } from "../lib/workflow";
-import { actingAs, call, Modal } from "../components/shared";
+import { actingAs, call, Dashboard, Modal } from "../components/shared";
 import { SplitDemo } from "../components/SplitDemo";
 import { RuleCheck } from "../components/RuleCheck";
 import { Table } from "../components/Table";
@@ -19,7 +19,7 @@ import {
   ViewOptionsPanel,
 } from "../components/Panels";
 import { exportCsv } from "../components/csv";
-import { useDashboard } from "../components/useDashboard";
+import { loadDashboard, useDashboard } from "../components/useDashboard";
 import {
   defaults,
   demoAccounts,
@@ -34,12 +34,11 @@ import {
 export default function Page() {
   const [mode, setMode] = useState(""),
     [needsLogin, setNeedsLogin] = useState(false),
+    [switching, setSwitching] = useState(false),
     // Demo only: show creator and reviewer side by side instead of one view.
     [split, setSplit] = useState(false),
     // Demo accounts and tools are on: the local demo, or PUBLIC_DEMO online.
     [demo, setDemo] = useState(false),
-    // Demo only: the strip that points visitors at the extra demo tools.
-    [tips, setTips] = useState(false),
     [filters, setFilters] = useState(defaults),
     // Name of the open dialog, or "" when none is open.
     [popup, setPopup] = useState(""),
@@ -126,8 +125,8 @@ export default function Page() {
     setPopup(name);
   }
   /** Clears everything tied to the previous user. */
-  function forgetUser() {
-    reset();
+  function forgetUser(next?: Dashboard) {
+    reset(next);
     setIntent("");
     setSavedViews({});
     setSeenId(0);
@@ -169,11 +168,6 @@ export default function Page() {
             !new URLSearchParams(location.search).has("id") &&
             localStorage.relayLayout === "split",
         );
-        setTips(
-          session.demo &&
-            !actingAs &&
-            localStorage.relayTips !== "hidden",
-        );
         setMode(session.mode);
       })
       .catch((e) => setError(e.message));
@@ -184,7 +178,18 @@ export default function Page() {
     };
   }, []);
   useEffect(() => {
-    if (mode) document.documentElement.dataset.theme = dark ? "dark" : "light";
+    const value = dark ? "dark" : "light";
+    const root = document.documentElement;
+    if (!mode || root.dataset.theme === value) return;
+    function applyTheme() {
+      root.dataset.theme = value;
+    }
+    if (
+      document.startViewTransition &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      document.startViewTransition(applyTheme);
+    else applyTheme();
   }, [dark, mode]);
   useEffect(() => {
     if (user) {
@@ -279,34 +284,7 @@ export default function Page() {
         }}
         unread={unread}
       />
-      <main className="wrap">
-        {tips && (
-          <aside className="demoTips" aria-label="Demo tips">
-            <strong>This is a demo. Try these too:</strong>
-            <button className="primary" onClick={() => open("Side by side")}>
-              Side-by-side view
-            </button>
-            <span>creator and reviewer on one screen, updating live</span>
-            <button className="outline" onClick={() => open("Test the rules")}>
-              Test the rules
-            </button>
-            <span>watch the server refuse forbidden actions</span>
-            <button className="outline" onClick={() => open("Switch role")}>
-              Switch role
-            </button>
-            <span>become a reviewer</span>
-            <button
-              className="hide"
-              aria-label="Hide demo tips"
-              onClick={() => {
-                localStorage.relayTips = "hidden";
-                setTips(false);
-              }}
-            >
-              ×
-            </button>
-          </aside>
-        )}
+      <main className="wrap" key={user.id} data-pane={actingAs || undefined}>
         <section className="banner">
           <h1>
             {creator
@@ -424,7 +402,12 @@ export default function Page() {
         />
       ) : (
         popup && (
-          <Modal name={popup} close={() => setPopup("")}>
+          <Modal
+            name={popup}
+            close={() => {
+              if (!switching) setPopup("");
+            }}
+          >
             {popup === "Account" && (
               <AccountPanel
                 user={user}
@@ -461,9 +444,15 @@ export default function Page() {
             {popup === "Switch role" && (
               <RolePicker
                 user={user}
-                done={(next) => {
-                  forgetUser();
-                  go(homeFilters(next.role), true);
+                onPending={setSwitching}
+                done={async (next) => {
+                  const home = homeFilters(next.role);
+                  // Keep the picker visible while the next account loads.
+                  const dashboard = await loadDashboard(home).catch(
+                    () => undefined,
+                  );
+                  forgetUser(dashboard);
+                  go(home, true);
                   toast("Switched to " + next.name + " · " + next.role);
                 }}
               />
@@ -471,6 +460,7 @@ export default function Page() {
             {popup === "Switch role" && mode !== "demo" && (
               <button
                 className="outline"
+                disabled={switching}
                 onClick={() =>
                   call("session", "DELETE")
                     .then(expired)

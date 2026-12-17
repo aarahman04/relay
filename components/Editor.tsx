@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import { categories, Form, Item, start } from "../lib/workflow";
 import { Modal, call, Dashboard } from "./shared";
 type Suggestion = Form & { missing: string[] };
@@ -7,6 +8,18 @@ const templates = {
   Travel: "Destination, dates, estimated expenses and reason for travel:",
   Equipment: "Equipment model, quantity, price and intended use:",
   Training: "Course, provider, cost and learning goals:",
+};
+const sampleNotes =
+  "Urgent: need 2 monitors for a new hire, USD 400 total, deliver by 2026-12-28.";
+const example: Form = {
+  ...start,
+  title: "Two monitors for a new hire",
+  description:
+    "Please order two monitors for the new hire’s workstation. The total budget is USD 400.",
+  category: "Equipment",
+  priority: "High",
+  amount: "USD 400",
+  quantity: "2",
 };
 export function Editor({
   data,
@@ -49,9 +62,28 @@ export function Editor({
   const [form, set] = useState<Form>(base.form),
     [notes, N] = useState(""),
     [result, R] = useState<Suggestion>(),
-    [busy, B] = useState(false),
+    [operation, setOperation] = useState<"save" | "extract" | null>(null),
     [error, E] = useState(""),
     [stored, S] = useState(false);
+  const title = useRef<HTMLInputElement>(null);
+  const busy = operation !== null;
+  const extracting = operation === "extract";
+  const details = useRef<HTMLDetailsElement>(null);
+  const showExample =
+    !item &&
+    !notes &&
+    !result &&
+    Object.entries(start).every(
+      ([key, value]) => form[key as keyof Form] === value,
+    );
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
+  function fillExample() {
+    set(example);
+    if (details.current) details.current.open = true;
+    title.current?.focus();
+  }
   useEffect(() => {
     try {
       sessionStorage.setItem(storage, JSON.stringify({ key: base.key, form }));
@@ -63,15 +95,15 @@ export function Editor({
   function apply(k: keyof Form, v: string) {
     set({ ...form, [k]: v });
   }
-  async function run(fn: () => Promise<void>) {
-    B(true);
+  async function run(action: "extract" | "save", fn: () => Promise<void>) {
+    setOperation(action);
     E("");
     try {
       await fn();
     } catch (e) {
       E((e as Error).message);
     } finally {
-      B(false);
+      setOperation(null);
     }
   }
   return (
@@ -89,7 +121,7 @@ export function Editor({
             (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
             "send";
           const path = send ? "requests?submit=true" : "requests";
-          run(async () => {
+          run("save", async () => {
             const row = edit
               ? await call(path, "PUT", {
                   id: edit.id,
@@ -108,23 +140,47 @@ export function Editor({
         </p>
         <fieldset disabled={busy}>
           {data.ai && (
-            <details>
+            <details className="notes">
               <summary>Create from notes</summary>
+              {!notes && (
+                <button type="button" onClick={() => N(sampleNotes)}>
+                  Use sample notes
+                </button>
+              )}
               <textarea
                 aria-label="Notes"
                 value={notes}
                 maxLength={8000}
-                onChange={(e) => N(e.target.value)}
+                onChange={(e) => {
+                  N(e.target.value);
+                  R(undefined);
+                }}
               />
-              <button
-                type="button"
-                disabled={!notes.trim()}
-                onClick={() =>
-                  run(async () => R(await call("extract", "POST", { notes })))
-                }
-              >
-                Preview using OpenAI
-              </button>
+              <div role="status">
+                {extracting ? (
+                  <p className="callout aiProgress">
+                    <LoaderCircle aria-hidden="true" />
+                    Local AI is turning your notes into a request preview…
+                  </p>
+                ) : (
+                  result &&
+                  "AI preview ready. Review the fields before applying."
+                )}
+              </div>
+              {!extracting && !result && (
+                <button
+                  className="primary"
+                  type="button"
+                  disabled={!notes.trim()}
+                  onClick={() =>
+                    run("extract", async () =>
+                      R(await call("extract", "POST", { notes })),
+                    )
+                  }
+                >
+                  <Sparkles aria-hidden="true" /> Generate preview with AI
+                </button>
+              )}
               {result && (
                 <div className="callout">
                   {Object.entries(result).map(
@@ -155,7 +211,22 @@ export function Editor({
             <input
               required
               maxLength={120}
-              placeholder="What do you need?"
+              ref={title}
+              placeholder={showExample ? example.title : "What do you need?"}
+              aria-describedby={showExample ? "example-hint" : undefined}
+              onKeyDown={(event) => {
+                if (
+                  showExample &&
+                  event.key === "Tab" &&
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.altKey &&
+                  !event.metaKey
+                ) {
+                  event.preventDefault();
+                  fillExample();
+                }
+              }}
               autoFocus
               value={form.title}
               onChange={(e) => apply("title", e.target.value)}
@@ -166,12 +237,26 @@ export function Editor({
             <textarea
               required
               maxLength={4000}
-              placeholder="Explain the request and why it matters."
+              placeholder={
+                showExample
+                  ? example.description
+                  : "Explain the request and why it matters."
+              }
               value={form.description}
               onChange={(e) => apply("description", e.target.value)}
             />
           </label>
           <div className="bar template">
+            {showExample && (
+              <button
+                type="button"
+                className="outline"
+                id="example-hint"
+                onClick={fillExample}
+              >
+                Fill example <kbd>Tab</kbd>
+              </button>
+            )}
             <select
               aria-label="Use a template"
               value=""
@@ -189,7 +274,7 @@ export function Editor({
               ))}
             </select>
           </div>
-          <details className="extras">
+          <details className="extras" ref={details}>
             <summary>
               Additional details <span>Optional</span>
             </summary>

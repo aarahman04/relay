@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { database, Query } from "./store";
+import { extractionModel } from "./extract";
 import {
   draft,
   edit,
@@ -91,7 +92,7 @@ export async function list(user: User, search: URLSearchParams) {
       metrics,
       alerts,
       counts: Object.fromEntries(counts.map((c) => [c.status, c.n])),
-      ai: !!process.env.OPENAI_API_KEY,
+      ai: !!extractionModel(),
     };
   });
 }
