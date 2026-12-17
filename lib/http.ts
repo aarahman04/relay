@@ -1,0 +1,143 @@
+import { cookies, headers } from "next/headers";
+import { randomUUID, createHash, randomBytes } from "node:crypto";
+import { explain, Problem, User } from "./workflow";
+import { database } from "./store";
+import { ZodError } from "zod";
+export function mode() {
+  if (process.env.SUPABASE_URL || process.env.SUPABASE_ANON_KEY) {
+    if (
+      !process.env.DATABASE_URL ||
+      !process.env.SUPABASE_URL?.startsWith("https://") ||
+      !process.env.SUPABASE_ANON_KEY
+    )
+      throw new Problem(503, "Incomplete Supabase configuration.");
+    return "supabase";
+  }
+  if (
+    process.env.CREATOR_PASSWORD &&
+    process.env.REVIEWER_PASSWORD &&
+    process.env.CREATOR_PASSWORD !== process.env.REVIEWER_PASSWORD
+  )
+    return "password";
+  if (
+    !process.env.DATABASE_URL &&
+    !process.env.CREATOR_PASSWORD &&
+    !process.env.REVIEWER_PASSWORD &&
+    process.env.DEMO_MODE === "true"
+  )
+    return "demo";
+  throw new Problem(503, "Configure authentication or run the local demo.");
+}
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+export async function session(id?: string, seconds = 28800) {
+  const jar = await cookies(),
+    old = jar.get("relay")?.value;
+  const { query } = await database();
+  await query("delete from relay_sessions where expires<=now() or hash=$1", [
+    hash(mode() + (old || "")),
+  ]);
+  if (!id) {
+    jar.delete("relay");
+    return;
+  }
+  const token = randomBytes(32).toString("hex");
+  await query(
+    "insert into relay_sessions values($1,$2,now()+$3::integer * interval '1 second')",
+    [hash(mode() + token), id, String(seconds)],
+  );
+  jar.set("relay", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: seconds,
+    secure: mode() === "supabase" || !!process.env.DATABASE_URL,
+  });
+}
+export async function account(): Promise<User> {
+  // Side-by-side demo: each pane names its demo account. Demo mode already
+  // lets anyone pick any account, so this grants nothing new.
+  const as = mode() === "demo" && (await headers()).get("x-relay-as");
+  if (as) {
+    const [user] = await (
+      await database()
+    ).query<User>("select id,name,role from relay_profiles where id=$1", [as]);
+    if (user) return user;
+  }
+  const token = (await cookies()).get("relay")?.value;
+  if (!token && mode() === "demo")
+    return { id: "alex", role: "Creator", name: "Alex Morgan" };
+  if (token) {
+    const [user] = await (
+      await database()
+    ).query<User>(
+      "select id,name,role from relay_profiles join relay_sessions on person=id where hash=$1 and expires>now()",
+      [hash(mode() + token)],
+    );
+    if (user) return user;
+  }
+  throw new Problem(401, "Sign in to continue.");
+}
+const limits = new Map<string, number[]>();
+export function limit(key: string, max: number) {
+  const now = Date.now(),
+    recent = (limits.get(key) || []).filter((t) => t > now - 60000);
+  if (recent.length >= max)
+    throw new Problem(429, "Too many attempts. Try again in a minute.");
+  if (limits.size > 5000) limits.clear();
+  limits.set(key, [...recent, now]);
+}
+export async function body(req: Request, max = 48000) {
+  if (
+    req.headers.get("content-type")?.split(";")[0].trim() !== "application/json"
+  )
+    throw new Problem(415, "Expected JSON.");
+  if (req.headers.get("sec-fetch-site") === "cross-site")
+    throw new Problem(403, "Cross-site write denied.");
+  const reader = req.body?.getReader(),
+    chunks: Uint8Array[] = [];
+  let n = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) {
+      await reader.cancel();
+      throw new Problem(413, "Payload too large.");
+    }
+    chunks.push(value);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    throw new Problem(400, "Malformed JSON.");
+  }
+}
+export async function api(fn: () => Promise<unknown>, status = 200) {
+  const id = randomUUID(),
+    headers = { "Cache-Control": "private, no-store", "X-Request-Id": id };
+  try {
+    const out = await fn();
+    return out instanceof Response
+      ? out
+      : Response.json(out, { status, headers });
+  } catch (e) {
+    if (e instanceof ZodError)
+      return Response.json(
+        { error: explain(e.issues[0]), issues: e.issues },
+        { status: 422, headers },
+      );
+    if (e instanceof Problem)
+      return Response.json({ error: e.message }, { status: e.status, headers });
+    console.error(
+      JSON.stringify({
+        id,
+        error: e instanceof Error ? e.name : "unknown",
+        code: (e as { code?: string })?.code,
+      }),
+    );
+    return Response.json(
+      { error: "Service unavailable. Retry shortly.", id },
+      { status: 503, headers },
+    );
+  }
+}

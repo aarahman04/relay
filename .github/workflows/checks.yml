@@ -1,0 +1,29 @@
+name: Relay checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: |
+          export CREATOR_PASSWORD=$(openssl rand -hex 24)
+          export REVIEWER_PASSWORD=$(openssl rand -hex 24)
+          RELAY_DATA=memory:// npm start -- --port 3013 &
+          curl --retry 12 --retry-connrefused --retry-delay 2 -f localhost:3013/api/health
+          node tests/api.mjs
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          RELAY_DATA=memory:// npm run demo -- --port 3012 &
+          curl --retry 12 --retry-connrefused --retry-delay 2 -f localhost:3012/api/health
+          python tests/browser.py
