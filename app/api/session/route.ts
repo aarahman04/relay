@@ -21,7 +21,11 @@ export const POST = (r: Request) =>
     const input = z
       .strictObject({
         person: z.enum(["alex", "jamie", "sam"]).optional(),
-        email: z.email().optional(),
+        // Normalized so the rate-limit key and Supabase see the same value.
+        email: z
+          .email()
+          .transform((s) => s.trim().toLowerCase())
+          .optional(),
         password: z.string().max(512).optional(),
       })
       .parse(await body(r));
@@ -35,53 +39,66 @@ export const POST = (r: Request) =>
     const ip =
       (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
       "local";
-    limit("login:ip:" + ip, 30);
-    // Per account regardless of address, so rotating IPs cannot brute-force
-    // one password. Shortcut: an attacker can briefly slow one account's
-    // sign-in; a distributed gateway limit is the upgrade (see README).
-    limit("login:acct:" + (input.email || input.person || ""), 20);
-    let id: string,
-      ttl = 28800;
-    if (auth === "supabase") {
-      if (!input.email || !input.password) throw denied;
-      const res = await fetch(
-        process.env.SUPABASE_URL + "/auth/v1/token?grant_type=password",
-        {
-          method: "POST",
-          headers: {
-            apikey: process.env.SUPABASE_ANON_KEY!,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: input.email,
-            password: input.password,
-          }),
-          signal: AbortSignal.timeout(10000),
-        },
-      );
-      if (!res.ok) throw denied;
-      const data = await res.json();
-      id = z.uuid().parse(data.user.id);
-      ttl = Math.min(ttl, z.number().positive().parse(data.expires_in));
-    } else {
-      if (!input.person) throw denied;
-      id = input.person;
-      if (
-        auth === "password" &&
-        (id === "sam" ||
-          !same(
-            input.password,
-            id === "alex"
-              ? process.env.CREATOR_PASSWORD
-              : process.env.REVIEWER_PASSWORD,
-          ))
-      )
-        throw denied;
+    // Only failed sign-ins count, so other people's attempts cannot use up
+    // a real user's allowance. The account bucket ignores address, so
+    // rotating IPs cannot brute-force one password. Shortcut: 50 failures a
+    // minute from anywhere still pause that account for a minute; a
+    // distributed gateway limit is the upgrade (see README).
+    const buckets: [string, number][] = [
+      ["login:ip:" + ip, 30],
+      ["login:acct:" + (input.email || input.person || ""), 50],
+    ];
+    for (const [key, max] of buckets) limit(key, max, false);
+    try {
+      return await signIn();
+    } catch (e) {
+      if (e === denied) for (const [key, max] of buckets) limit(key, max);
+      throw e;
     }
-    const [user] = await (
-      await database()
-    ).query<User>("select * from relay_profiles where id=$1", [id]);
-    if (!user) throw denied;
-    await session(id, ttl);
-    return user;
+    async function signIn() {
+      let id: string,
+        ttl = 28800;
+      if (auth === "supabase") {
+        if (!input.email || !input.password) throw denied;
+        const res = await fetch(
+          process.env.SUPABASE_URL + "/auth/v1/token?grant_type=password",
+          {
+            method: "POST",
+            headers: {
+              apikey: process.env.SUPABASE_ANON_KEY!,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email: input.email,
+              password: input.password,
+            }),
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        if (!res.ok) throw denied;
+        const data = await res.json();
+        id = z.uuid().parse(data.user.id);
+        ttl = Math.min(ttl, z.number().positive().parse(data.expires_in));
+      } else {
+        if (!input.person) throw denied;
+        id = input.person;
+        if (
+          auth === "password" &&
+          (id === "sam" ||
+            !same(
+              input.password,
+              id === "alex"
+                ? process.env.CREATOR_PASSWORD
+                : process.env.REVIEWER_PASSWORD,
+            ))
+        )
+          throw denied;
+      }
+      const [user] = await (
+        await database()
+      ).query<User>("select * from relay_profiles where id=$1", [id]);
+      if (!user) throw denied;
+      await session(id, ttl);
+      return user;
+    }
   });

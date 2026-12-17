@@ -78,11 +78,13 @@ export async function account(): Promise<User> {
   throw new Problem(401, "Sign in to continue.");
 }
 const limits = new Map<string, number[]>();
-export function limit(key: string, max: number) {
+/** Throws 429 once `key` has `max` hits in a minute; `record` false only checks. */
+export function limit(key: string, max: number, record = true) {
   const now = Date.now(),
     recent = (limits.get(key) || []).filter((t) => t > now - 60000);
   if (recent.length >= max)
     throw new Problem(429, "Too many attempts. Try again in a minute.");
+  if (!record) return;
   limits.delete(key);
   limits.set(key, [...recent, now]);
   // Evict the least recently used keys; never reset everyone's counters.

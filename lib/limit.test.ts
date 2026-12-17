@@ -9,3 +9,9 @@ test("rate limit blocks after max and survives key flooding", () => {
   for (let i = 0; i < 4990; i++) limit("flood" + i, 1);
   assert.throws(() => limit("victim", 3), { status: 429 });
 });
+test("checking without recording never uses up the allowance", () => {
+  for (let i = 0; i < 10; i++) limit("check-only", 2, false);
+  limit("check-only", 2);
+  limit("check-only", 2);
+  assert.throws(() => limit("check-only", 2, false), { status: 429 });
+});
