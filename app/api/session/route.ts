@@ -22,10 +22,7 @@ export const POST = (r: Request) =>
       .strictObject({
         person: z.enum(["alex", "jamie", "sam"]).optional(),
         // Normalized so the rate-limit key and Supabase see the same value.
-        email: z
-          .email()
-          .transform((s) => s.trim().toLowerCase())
-          .optional(),
+        email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
         password: z.string().max(512).optional(),
       })
       .parse(await body(r));

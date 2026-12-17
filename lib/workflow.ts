@@ -105,6 +105,8 @@ const names: Record<string, string> = {
   comment: "Comment",
   notes: "Notes",
   q: "Search",
+  email: "Email",
+  password: "Password",
 };
 /** Turns a Zod issue into a sentence a person can act on. */
 export function explain(issue: z.core.$ZodIssue) {
